@@ -19,6 +19,7 @@ static const struct gpio_dt_spec in_b[2] = {
 	GPIO_DT_SPEC_GET(USER, in4_gpios),
 };
 static const struct gpio_dt_spec pwm_set_pin = GPIO_DT_SPEC_GET(USER, pwm_set_gpios);
+static const struct gpio_dt_spec brake_light = GPIO_DT_SPEC_GET(USER, brake_light_gpios);
 
 static K_SEM_DEFINE(ctrl_sem, 0, 1);
 static K_MUTEX_DEFINE(ctrl_lock);
@@ -53,6 +54,7 @@ static void set_drive(uint8_t pct, bool brake)
 		gpio_pin_set_dt(&in_b[m], 0);
 		pwm_set_pulse_dt(&en[m], brake ? en[m].period : en[m].period / 100 * pct);
 	}
+	gpio_pin_set_dt(&brake_light, brake);
 }
 
 /* DRIVE: brake in error or on brake pedal, otherwise throttle */
@@ -102,7 +104,8 @@ int actuator_init(void)
 			return -ENODEV;
 		}
 	}
-	if (gpio_pin_configure_dt(&pwm_set_pin, GPIO_OUTPUT_INACTIVE)) {
+	if (gpio_pin_configure_dt(&pwm_set_pin, GPIO_OUTPUT_INACTIVE) ||
+	    gpio_pin_configure_dt(&brake_light, GPIO_OUTPUT_INACTIVE)) {
 		return -ENODEV;
 	}
 	set_drive(0, true); /* power up braked: zones start in error */
