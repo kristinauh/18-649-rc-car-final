@@ -25,8 +25,10 @@
 		pwms = <&motor_pwm 3 PWM_USEC(100) PWM_POLARITY_NORMAL>,  /* ENA, PB8 */
 		       <&motor_pwm 4 PWM_USEC(100) PWM_POLARITY_NORMAL>;  /* ENB, PB9 */
 		pwm-names = "left", "right";
-		in1-gpios = <&gpiob 6 GPIO_ACTIVE_HIGH>; /* PB6 */
-		in2-gpios = <&gpiob 7 GPIO_ACTIVE_HIGH>; /* PB7 */
+		/* left motor's IN1/IN2 swapped in software (PB6 is IN1 on the board) so it turns
+		 * the same way as the right one */
+		in1-gpios = <&gpiob 7 GPIO_ACTIVE_HIGH>; /* IN2 net, PB7 */
+		in2-gpios = <&gpiob 6 GPIO_ACTIVE_HIGH>; /* IN1 net, PB6 */
 		in3-gpios = <&gpioc 2 GPIO_ACTIVE_HIGH>; /* PC2 */
 		in4-gpios = <&gpioc 3 GPIO_ACTIVE_HIGH>; /* PC3 */
 

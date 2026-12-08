@@ -93,6 +93,8 @@ bool monitor_self_test(void);
 bool monitor_hb_on_bus(int zone, int bus);
 bool monitor_bus_degraded(int bus);
 void monitor_fault(int reason);
+/* same, with FAULT b4..b7 filled in (motor fault: b4 motor | kind << 4, b5 duty %, b6-7 int16 mA LE) */
+void monitor_fault_info(int reason, const uint8_t info[4]);
 
 /* blinker.c */
 int blinker_init(void);

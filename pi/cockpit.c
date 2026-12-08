@@ -426,7 +426,14 @@ static void rx_frame(int bus, const struct can_frame *f)
 
 		sendto(force_fd, &force, 1, MSG_DONTWAIT, (struct sockaddr *)&to, sizeof(to));
 	} else if (id == ID_FAULT) {
-		printf("FAULT from zone %d: zone %d reason %d\n", f->data[3], f->data[1], f->data[2]);
+		printf("FAULT from zone %d: zone %d reason %d", f->data[3], f->data[1], f->data[2]);
+		if (f->data[2] == FAULT_MOTOR) {
+			int kind = f->data[4] >> 4;
+			printf(" (%s motor %s, duty %d%%, %d mA)", (f->data[4] & 1) ? "right" : "left",
+			       kind == MOTOR_FAULT_OVERLOAD ? "OVERLOAD" : kind == MOTOR_FAULT_OPEN ? "OPEN" : "?",
+			       f->data[5], (int16_t)(f->data[6] | f->data[7] << 8));
+		}
+		printf("\n");
 	}
 }
 

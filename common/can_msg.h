@@ -28,9 +28,13 @@ enum { BLINK_OFF, BLINK_LEFT, BLINK_RIGHT, BLINK_HAZARD };
 enum { STATE_NORMAL, STATE_ERROR };
 enum {
 	FAULT_HB_LOST = 1, FAULT_BAD_CTRL = 2, FAULT_TEST_BTN = 3, FAULT_CTRL_LOST = 4,
-	FAULT_MOTOR = 5,    /* N3: motor open or overloaded */
+	FAULT_MOTOR = 5,    /* N3: motor open or overloaded (details in b4..b7) */
 	FAULT_LOW_BATT = 6, /* N3: battery under the cutoff */
 };
+
+/* FAULT_MOTOR detail kind, FAULT b4 high nibble */
+#define MOTOR_FAULT_OVERLOAD 1
+#define MOTOR_FAULT_OPEN     2
 
 #define HEALTH_A_DEG 0x01
 #define HEALTH_B_DEG 0x02
@@ -48,6 +52,8 @@ enum {
  * Payloads (byte 0 is always seq/flags):
  *   CTRL   b1-2 steer int16 LE | b3 throttle % | b4 brake % | b5 buttons | b6 CRC-8 of b1..b5
  *   FAULT  b1 failing zone | b2 reason | b3 zone that sent it
+ *          | reason 5 only: b4 motor (0 left, 1 right) | kind << 4 (1 overload, 2 open),
+ *            b5 duty %, b6-7 int16 mA LE
  *   HB     b1 zone state | b2 health bits (bus A/B degraded)
  *   BLINK  b1 state (off/L/R/hazard) | b2 phase (1 = lamps on)
  *   FORCE  b1 force int8 (dummy counter this lab)

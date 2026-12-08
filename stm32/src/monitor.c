@@ -1,6 +1,7 @@
 /* HB_TX, HB_MON (liveness, degraded LEDs, error state, watchdog) and TEST_BTN */
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/watchdog.h>
+#include <string.h>
 #include "zone.h"
 
 #define USER DT_PATH(zephyr_user)
@@ -46,7 +47,8 @@ static bool recent(int64_t t, int64_t now, int64_t window)
 	return t > 0 && now - t < window;
 }
 
-static void enter_error(int zone, int reason)
+/* info: optional 4 bytes for FAULT b4..b7 (NULL = zeros) */
+static void enter_error_info(int zone, int reason, const uint8_t *info)
 {
 	k_mutex_lock(&lock, K_FOREVER);
 	bool was = in_error;
@@ -61,7 +63,15 @@ static void enter_error(int zone, int reason)
 	set_err(1);
 	actuator_error();
 	uint8_t d[MSG_DLC] = { 0, zone, reason, MY_ZONE };
+	if (info) {
+		memcpy(&d[4], info, 4);
+	}
 	send_both(ID_FAULT, &fault_seq, d);
+}
+
+static void enter_error(int zone, int reason)
+{
+	enter_error_info(zone, reason, NULL);
 }
 
 void monitor_rx(int bus, int zone, bool hb, bool relayed)
@@ -98,12 +108,17 @@ void monitor_ctrl(bool valid)
 }
 
 /* local hardware fault (motor, battery): error now, and held while it keeps being reported */
-void monitor_fault(int reason)
+void monitor_fault_info(int reason, const uint8_t info[4])
 {
 	k_mutex_lock(&lock, K_FOREVER);
 	fault_ms = k_uptime_get();
 	k_mutex_unlock(&lock);
-	enter_error(MY_ZONE, reason);
+	enter_error_info(MY_ZONE, reason, info);
+}
+
+void monitor_fault(int reason)
+{
+	monitor_fault_info(reason, NULL);
 }
 
 bool monitor_in_error(void)

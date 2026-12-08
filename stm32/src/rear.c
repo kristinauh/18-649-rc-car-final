@@ -3,6 +3,7 @@
  * PID also watches the encoders (stuck wheel), the ACS712s (open / overloaded
  * motor) and the battery (low-voltage cutoff).
  */
+#include <stdint.h>
 #include <stdlib.h>
 #include <zephyr/drivers/adc.h>
 #include <zephyr/drivers/gpio.h>
@@ -205,8 +206,15 @@ static void pid_task(void *p1, void *p2, void *p3)
 			if (over_ticks[m] >= OVERLOAD_TICKS) {
 				overload = true;
 			}
-			if (overload || open_ticks[m] >= OPEN_TICKS) {
-				monitor_fault(FAULT_MOTOR);
+			if (over_ticks[m] >= OVERLOAD_TICKS || open_ticks[m] >= OPEN_TICKS) {
+				/* say which motor, which check, at what duty and current */
+				int kind = over_ticks[m] >= OVERLOAD_TICKS ? MOTOR_FAULT_OVERLOAD
+									     : MOTOR_FAULT_OPEN;
+				int16_t sma = (int16_t)CLAMP(motor_ma(m), INT16_MIN, INT16_MAX);
+				uint8_t info[4] = { (uint8_t)(m | kind << 4), (uint8_t)duty,
+						    (uint8_t)sma, (uint8_t)(sma >> 8) };
+
+				monitor_fault_info(FAULT_MOTOR, info);
 			}
 		}
 		gpio_pin_set_dt(&overload_pin, overload);
