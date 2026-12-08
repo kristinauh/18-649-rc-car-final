@@ -51,10 +51,10 @@ Laptop over Ethernet (laptop 192.168.50.1/24, Pi 192.168.50.2/24, no gateway): `
 | ID | Name | From | Period | Payload (byte 0 = seq low nibble + flags) |
 |---|---|---|---|---|
 | 0x010 | CTRL | N1 | every UDP update, 20 ms | b1-2 steer int16 LE (deg), b3 throttle %, b4 brake %, b5 buttons, b6 CRC-8 of b1..b5 |
-| 0x020 | FAULT | any | on error entry | b1 failing zone, b2 reason (1 HB lost, 2 bad CTRL, 3 test button), b3 sender |
+| 0x020 | FAULT | any | on error entry | b1 failing zone, b2 reason (1 HB lost, 2 bad CTRL, 3 test button, 4 CTRL/UDP lost, 5 motor open/overload, 6 low battery), b3 sender |
 | 0x100/101/102 | HB_N1/N2/N3 | each zone | 20 ms | b1 state (0 normal, 1 error), b2 bit0 bus A degraded, bit1 bus B degraded |
 | 0x200 | BLINK | N1 | on change + every 500 ms | b1 off/L/R/hazard, b2 phase (1 = lamps on) |
-| 0x300 | FORCE | N2 | 50 ms | b1 int8 dummy counter |
+| 0x300 | FORCE | N2 | 50 ms | b1 int8 force -100..100 from servo load |
 
 All DLC 8, sent on both buses back to back, seq bumped once per message.
 
@@ -70,6 +70,23 @@ All DLC 8, sent on both buses back to back, seq bumped once per message.
 Anything outside these puts the receiving zone in error for 1 s and sends FAULT.
 Wheel button Y on the Pi sends one out-of-range CTRL (bad-input demo).
 
+All the tunable numbers below live in `stm32/src/zone.h`.
+
+| What | Value | Notes |
+|---|---|---|
+| Steering map | -450..450 deg -> 1.0..2.0 ms servo pulse | linear, monotonic |
+| Force | (servo mA - idle mA) * 100 / 400, sign opposes the steering | idle = quietest 50 ms window in the first 200 ms; flip `FORCE_SIGN` if it pushes the wrong way |
+| Servo current | 50 mOhm shunt, INA180A1 (x20): 1 mV at the ADC = 1 mA | RC 1k / 0.47 uF (~340 Hz), 10-sample average per 50 ms send |
+| Throttle -> speed | target = throttle % of `ENC_MAX_EPS` (encoder edges/s, average of both wheels) | **calibrate**: drive at full throttle, count edges/s, set `ENC_MAX_EPS` |
+| Speed loop | duty = throttle (feed-forward) + 0.5 x error + 0.05 x integral, 10 ms, capped at 90 % | error in % of top speed |
+| Stuck wheel | commanded to move, no encoder edges for 200 ms: +2 % duty per 10 ms up to 100 % | clears on the first edge |
+| Motor current | ACS712-05B, 168 mV/A at the ADC after the divider, zero taken at power-up (motors braked) | |
+| Overload | over 3 A for 50 ms: OVERLOAD test point high, FAULT 5, error | |
+| Open motor | at least 30 % duty for 300 ms with under 50 mA: FAULT 5, error | with motors unplugged, throttle trips this on purpose |
+| Battery cutoff | VBAT under 9.0 V for 100 ms: FAULT 6, error until above 9.5 V | VBAT_SENSE = VBAT / 4 |
+| Fault hold | the zone stays in error 1 s after a motor or battery fault stops being reported | |
+| Brake lights | on whenever N3 brakes (pedal or error) | PA8, LED29-32 |
+
 ## Design decisions
 
 - **Dedup:** one entry per ID holding the last accepted seq and the buses it arrived on. The same seq from the other bus is the duplicate copy; the same seq again on the same bus is a new frame (counter wrapped).
@@ -77,7 +94,8 @@ Wheel button Y on the Pi sends one out-of-range CTRL (bad-input demo).
 - **Error state:** power up in error. Leave only with both other zones' heartbeats seen and a valid CTRL received since the error began. Enter on test button (single press; double press clears), out-of-range CTRL, a zone missing on both buses, or no CTRL for 250 ms. The Pi also fails itself (stops its heartbeat, sends FAULT reason 4) if no wheel update arrives for 100 ms, and recovers when the stream resumes. In error N3 brakes and both STM32s flash hazards (following the cockpit's BLINK phase when it sends hazard, otherwise locally).
 - **Test button:** on-board S4 (rear) / S8 (front) on each STM32, wheel button B on the Pi. A zone in self-test stops its heartbeat, which is how the others detect it.
 - **Relay:** both STM32s relay, forward-on-detect: a frame from zone Z arriving on one bus is copied to the other when Z's own heartbeat has been missing there for 30 ms (one missed heartbeat, well under the 65 ms failure threshold). N2 relays in checkoff cases 1-2, N3 in cases 3-4; the Pi never relays. A forwarded copy sets FLAG_RELAYED (byte 0, 0x10) and is never forwarded again, and the relay decision counts only heartbeats heard directly, so two relays can't loop or switch each other off. Receivers drop a relayed copy as a duplicate if the direct copy also arrived.
-- **Priorities (Zephyr, lower = higher):** MCP2515 driver 2, RELAY 3, CAN_RX dispatch 4, DRIVE/STEER/BLINK 5, TEST_BTN/PID 6, HB_TX/HB_MON 7, FORCE_TX 8.
+- **Priorities (Zephyr, lower = higher):** MCP2515 driver 2, RELAY 3, CAN_RX dispatch 4, DRIVE/STEER/BLINK 5, TEST_BTN/PID 6, HB_TX/HB_MON 7, FORCE_TX 8 (samples every 5 ms, sends every 50 ms).
+- **Encoders:** one channel (A) per wheel on a GPIO interrupt, both edges. Forward-only driving doesn't need direction, and the left B channel (PB5) can't interrupt because PB5 shares EXTI line 5 with the test button.
 - **Pi:** runs SCHED_FIFO priority 40 (below the kernel CAN irq threads) with locked memory (needs sudo). Bus A/B are picked by chip select (CE0/CE1), not by can0/can1 name. A bus the Pi hears nobody on is only probed every 100 ms.
 - **Watchdog:** IWDG on each STM32, 100 ms, fed by HB_MON.
 
@@ -91,12 +109,14 @@ Wheel button Y on the Pi sends one out-of-range CTRL (bad-input demo).
 | Blinker left / right | RL PB3 / RR PA2 | FL PC0 / FR PB9 |
 | ERR LED | PA4 | PA11 |
 | STATUS LED (unused) | PC5 | PA12 |
+| OVERLOAD test point | PA6 (JP2 pin 5) | - |
+| Brake lights (LED29-32, on while braking) | PA8 | - |
 | Test button (pull-up, pressed = low) | S4, PA5 | S8, PA15 |
 | Servo | - | PA0 (TIM2 CH1), header JP17 |
 | L298 left motor | ENA PB8 (TIM4 CH3), IN1 PB6, IN2 PB7 | - |
 | L298 right motor | ENB PB9 (TIM4 CH4), IN3 PC2, IN4 PC3 | - |
-| Encoders (unused) | right PA0/PA1, left PB4/PB5 | - |
-| ADC (unused) | ISNS_L PC0, ISNS_R PA3, VBAT_SENSE PC1 | ISNS_SERVO PC1 |
+| Encoders (A used) | right PA0 (B PA1), left PB4 (B PB5) | - |
+| ADC1 | ISNS_L PC0 (IN10), ISNS_R PA3 (IN3), VBAT_SENSE PC1 (IN11) | ISNS_SERVO PC1 (IN11) |
 | HSE crystal | 16 MHz on PH0/PH1 | 16 MHz on PH0/PH1 |
 
 Pi (J4 header, BCM): bus A CE0 / INT GPIO25, bus B CE1 / INT GPIO24. Test points UDP_RX 20,

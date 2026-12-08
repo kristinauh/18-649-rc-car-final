@@ -5,7 +5,6 @@
 
 #define USER DT_PATH(zephyr_user)
 
-/* N3 has no ERR test point, so the pin is optional */
 static const struct gpio_dt_spec err_pin = GPIO_DT_SPEC_GET_OR(USER, err_gpios, {0});
 static const struct gpio_dt_spec deg_pin[2] = {
 	GPIO_DT_SPEC_GET(USER, deg_a_gpios),
@@ -21,6 +20,7 @@ static int64_t direct_ms[4][2]; /* [zone][bus] last heartbeat heard straight fro
 static int64_t any_ms[2];   /* [bus] last frame from any other zone */
 static int64_t ctrl_ms;     /* last valid CTRL */
 static int64_t bad_cmd_ms;  /* last out-of-range CTRL */
+static int64_t fault_ms;    /* last local motor or battery fault */
 static bool ctrl_since_error;
 static bool in_error = true; /* power up in error (R3) */
 static bool self_test;
@@ -90,6 +90,15 @@ void monitor_ctrl(bool valid)
 	if (!valid) {
 		enter_error(MY_ZONE, FAULT_BAD_CTRL);
 	}
+}
+
+/* local hardware fault (motor, battery): error now, and held while it keeps being reported */
+void monitor_fault(int reason)
+{
+	k_mutex_lock(&lock, K_FOREVER);
+	fault_ms = k_uptime_get();
+	k_mutex_unlock(&lock);
+	enter_error(MY_ZONE, reason);
 }
 
 bool monitor_in_error(void)
@@ -162,7 +171,8 @@ static void hb_mon_task(void *p1, void *p2, void *p3)
 			    recent(hb_ms[PEER_ZONE][1], now, HB_TIMEOUT_MS);
 		bool ctrl_ok = recent(ctrl_ms, now, CTRL_TIMEOUT_MS);
 		bool bad_hold = recent(bad_cmd_ms, now, BAD_CMD_HOLD_MS);
-		bool ok = n1 && peer && ctrl_ok && !self_test && !bad_hold;
+		bool fault_hold = recent(fault_ms, now, FAULT_HOLD_MS);
+		bool ok = n1 && peer && ctrl_ok && !self_test && !bad_hold && !fault_hold;
 
 		for (int b = 0; b < 2; b++) {
 			deg[b] = !recent(any_ms[b], now, DEG_TIMEOUT_MS);

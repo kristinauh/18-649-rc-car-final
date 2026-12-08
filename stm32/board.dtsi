@@ -30,12 +30,11 @@
 	status = "okay";
 };
 
-/* nucleo peripherals that would grab our pins */
+/* nucleo peripherals that would grab our pins (adc1 is set up per zone in the overlays) */
 &usart2 { status = "disabled"; }; /* PA2/PA3: rear-right blinker, ISNS_R */
 &i2c1 { status = "disabled"; };   /* PB8/PB9: ENA/ENB on rear, RELAY_TX/FR on front */
 &i2c3 { status = "disabled"; };   /* PA8/PC9: EXP pads */
 &spi1 { status = "disabled"; };   /* PA5-PA7: our CAN modules are on SPI2 */
-&adc1 { status = "disabled"; };   /* PA0: ENC_R_A on rear, SRV on front */
 
 /* both MCP2515s are on SPI2; NSS stays off because PB12 is DEG_A on the front */
 &spi2 {

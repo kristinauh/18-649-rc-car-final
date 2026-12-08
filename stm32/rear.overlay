@@ -29,11 +29,18 @@
 		in3-gpios = <&gpioc 2 GPIO_ACTIVE_HIGH>; /* PC2 */
 		in4-gpios = <&gpioc 3 GPIO_ACTIVE_HIGH>; /* PC3 */
 
+		overload-gpios = <&gpioa 6 GPIO_ACTIVE_HIGH>; /* OVERLOAD test point, JP2 pin 5, PA6 */
+
+		/* encoder channel A per wheel; B (PB5/PA1) is left alone, PB5 shares EXTI 5 with S4 */
+		enc-l-gpios = <&gpiob 4 GPIO_PULL_UP>; /* ENC_L_A, J2 pin 4, PB4 */
+		enc-r-gpios = <&gpioa 0 GPIO_PULL_UP>; /* ENC_R_A, J3 pin 4, PA0 */
+
+		io-channels = <&adc1 10>, <&adc1 3>, <&adc1 11>;
+		io-channel-names = "isns_l", "isns_r", "vbat"; /* PC0, PA3, PC1 */
+
 		/*
 		 * Not used by the code yet:
-		 *   R_STATUS LED PC5, OVERLOAD test point PA6
-		 *   encoders: right PA0/PA1 (TIM2 or TIM5 CH1/CH2), left PB4/PB5 (TIM3 CH1/CH2)
-		 *   ADC1: ISNS_L PC0 (IN10), ISNS_R PA3 (IN3), VBAT_SENSE PC1 (IN11)
+		 *   R_STATUS LED PC5
 		 *   EXP REAR pads: PA9-PA12, PC9 (A8 is the brake lights)
 		 */
 	};
@@ -64,5 +71,39 @@
 		pinctrl-0 = <&tim4_ch3_pb8 &tim4_ch4_pb9>;
 		pinctrl-names = "default";
 		status = "okay";
+	};
+};
+
+/* ACS712 outputs and the battery divider */
+&adc1 {
+	pinctrl-0 = <&adc1_in10_pc0 &adc1_in3_pa3 &adc1_in11_pc1>;
+	pinctrl-names = "default";
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	channel@3 {
+		reg = <3>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 480)>;
+		zephyr,resolution = <12>;
+	};
+
+	channel@a {
+		reg = <10>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 480)>;
+		zephyr,resolution = <12>;
+	};
+
+	/* the battery divider is 750k, so give it the longest sample time */
+	channel@b {
+		reg = <11>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 480)>;
+		zephyr,resolution = <12>;
 	};
 };

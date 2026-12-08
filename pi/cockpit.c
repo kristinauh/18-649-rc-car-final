@@ -43,7 +43,7 @@
 #define BLINK_MIN_GAP_MS 20  /* BLINK minimum interarrival (catalog) */
 #define TURN_CANCEL_DEG  150 /* turn signal cancels after the wheel passes this and comes back */
 #define DOUBLE_PRESS_MS  500
-#define FORCE_LIMIT      20  /* force is a dummy counter: keep the wheel from jerking */
+#define FORCE_LIMIT      100 /* full range now that N2 measures real servo load */
 #define TX_PROBE_MS      100 /* send rate on a bus we hear nobody on */
 #define UDP_TIMEOUT_MS   100 /* no wheel update this long: cockpit treats itself as failed (lab 1 reqs) */
 

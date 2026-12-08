@@ -35,6 +35,38 @@
 #define WDT_TIMEOUT_MS  100
 #define FORCE_PERIOD_MS 50
 #define PID_PERIOD_MS   10
+#define PID_START_MS    500  /* PID starts once CAN and the monitor are running */
+#define FAULT_HOLD_MS   1000 /* stay in error this long after a motor or battery fault clears */
+
+/* front: servo load -> force feedback (team-defined, see README) */
+#define FORCE_SAMPLE_MS 5
+#define FORCE_IDLE_WINDOWS 4 /* 4 x 50 ms at power-up to find the servo's idle current */
+#define FORCE_FULL_MA   400  /* load above idle that reads as force 100 */
+#define FORCE_SIGN      1    /* flip to -1 if the wheel pushes away from centre */
+
+/* rear: speed loop (team-defined, see README; calibrate ENC_MAX_EPS on the real car) */
+#define ENC_MAX_EPS     2000 /* encoder edges per second, average of both wheels, at full throttle */
+#define KP_X10          5    /* duty % per % of top-speed error, x10 */
+#define KI_X100         5    /* duty % per accumulated % error per 10 ms tick, x100 */
+#define INTEG_MAX       400  /* caps the integral term at 20 % duty */
+#define DUTY_MAX_PCT    90   /* normal driving limit */
+#define STUCK_MS        200  /* commanded to move, no encoder edges this long: stuck wheel */
+#define STUCK_STEP_PCT  2    /* stuck boost added per 10 ms tick */
+#define STUCK_MAX_PCT   100  /* documented maximum duty while stuck */
+
+/* rear: motor current (ACS712-05B, 185 mV/A, through a 4.7k/47k divider to the ADC) */
+#define ISNS_MV_PER_A       168
+#define OVERLOAD_MA         3000
+#define OVERLOAD_TICKS      5    /* 50 ms over the limit */
+#define OPEN_MA             50
+#define OPEN_CHECK_DUTY_PCT 30
+#define OPEN_TICKS          30   /* 300 ms of drive with no current: motor disconnected */
+
+/* rear: battery, VBAT_SENSE = VBAT / 4 (3M / 1M) */
+#define VBAT_DIVIDER    4
+#define VBAT_CUTOFF_MV  9000 /* 3.0 V per cell on a 3S pack (lab 4) */
+#define VBAT_RESUME_MV  9500
+#define VBAT_TICKS      10   /* 100 ms below cutoff before it trips */
 
 /*
  * Fixed priorities, deadline-monotonic (lower number = higher priority).
@@ -60,6 +92,7 @@ bool monitor_in_error(void);
 bool monitor_self_test(void);
 bool monitor_hb_on_bus(int zone, int bus);
 bool monitor_bus_degraded(int bus);
+void monitor_fault(int reason);
 
 /* blinker.c */
 int blinker_init(void);

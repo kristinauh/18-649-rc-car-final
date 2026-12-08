@@ -26,7 +26,11 @@
 enum { ZONE_N1 = 1, ZONE_N2 = 2, ZONE_N3 = 3 };
 enum { BLINK_OFF, BLINK_LEFT, BLINK_RIGHT, BLINK_HAZARD };
 enum { STATE_NORMAL, STATE_ERROR };
-enum { FAULT_HB_LOST = 1, FAULT_BAD_CTRL = 2, FAULT_TEST_BTN = 3, FAULT_CTRL_LOST = 4 };
+enum {
+	FAULT_HB_LOST = 1, FAULT_BAD_CTRL = 2, FAULT_TEST_BTN = 3, FAULT_CTRL_LOST = 4,
+	FAULT_MOTOR = 5,    /* N3: motor open or overloaded */
+	FAULT_LOW_BATT = 6, /* N3: battery under the cutoff */
+};
 
 #define HEALTH_A_DEG 0x01
 #define HEALTH_B_DEG 0x02
