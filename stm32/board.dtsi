@@ -1,0 +1,68 @@
+/*
+ * VROOM VROOM GO FAST controller board: what both STM32 zones share.
+ * Built on the nucleo_f401re board files (same chip), so this undoes the
+ * nucleo defaults that don't exist on our PCB or sit on our pins.
+ */
+
+/ {
+	chosen {
+		/* printk goes to usart1 on the EXP header pads A9 (TX) / A10 (RX) */
+		zephyr,console = &usart1;
+		zephyr,shell-uart = &usart1;
+	};
+};
+
+/* real 16 MHz crystal; the nucleo gets 8 MHz fed in from its st-link instead */
+&clk_hse {
+	/delete-property/ hse-bypass;
+	clock-frequency = <DT_FREQ_M(16)>;
+	status = "okay";
+};
+
+&pll {
+	div-m = <16>; /* 16 MHz / 16 * 336 / 4 = 84 MHz, same as the nucleo */
+};
+
+&usart1 {
+	pinctrl-0 = <&usart1_tx_pa9 &usart1_rx_pa10>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+	status = "okay";
+};
+
+/* nucleo peripherals that would grab our pins */
+&usart2 { status = "disabled"; }; /* PA2/PA3: rear-right blinker, ISNS_R */
+&i2c1 { status = "disabled"; };   /* PB8/PB9: ENA/ENB on rear, RELAY_TX/FR on front */
+&i2c3 { status = "disabled"; };   /* PA8/PC9: EXP pads */
+&spi1 { status = "disabled"; };   /* PA5-PA7: our CAN modules are on SPI2 */
+&adc1 { status = "disabled"; };   /* PA0: ENC_R_A on rear, SRV on front */
+
+/* both MCP2515s are on SPI2; NSS stays off because PB12 is DEG_A on the front */
+&spi2 {
+	pinctrl-0 = <&spi2_sck_pb13 &spi2_miso_pb14 &spi2_mosi_pb15>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	can_a: mcp2515@0 {
+		compatible = "microchip,mcp2515";
+		reg = <0>;
+		spi-max-frequency = <10000000>;
+		osc-freq = <16000000>; /* the 16 MHz crystal next to each MCP2515 */
+		bitrate = <500000>;
+		zephyr,deferred-init; /* configured from can_io_init once the 3.3 V rail has settled */
+		status = "okay";
+	};
+
+	can_b: mcp2515@1 {
+		compatible = "microchip,mcp2515";
+		reg = <1>;
+		spi-max-frequency = <10000000>;
+		osc-freq = <16000000>;
+		bitrate = <500000>;
+		zephyr,deferred-init; /* configured from can_io_init once the 3.3 V rail has settled */
+		status = "okay";
+	};
+};
+
+/* independent watchdog */
+&iwdg { status = "okay"; };

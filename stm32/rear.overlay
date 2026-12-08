@@ -1,0 +1,67 @@
+/* N3, drivetrain zone: IC4, bottom STM32. Pins from the PCB netlist. */
+#include "board.dtsi"
+
+/ {
+	blinkers {
+		compatible = "gpio-leds";
+		blink_left: blink_left { gpios = <&gpiob 3 GPIO_ACTIVE_HIGH>; };   /* RL, PB3 */
+		blink_right: blink_right { gpios = <&gpioa 2 GPIO_ACTIVE_HIGH>; }; /* RR, PA2 */
+	};
+
+	zephyr,user {
+		/* test points, header JP1 */
+		can-rx-a-gpios = <&gpioa 7 GPIO_ACTIVE_HIGH>;  /* R_CAN_RX_A, PA7 */
+		can-rx-b-gpios = <&gpioc 4 GPIO_ACTIVE_HIGH>;  /* R_CAN_RX_B, PC4 */
+		can-tx-a-gpios = <&gpiob 0 GPIO_ACTIVE_HIGH>;  /* R_CAN_TX_A, PB0 */
+		can-tx-b-gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;  /* R_CAN_TX_B, PB1 */
+		deg-a-gpios = <&gpioc 12 GPIO_ACTIVE_HIGH>;    /* R_DEG_A, PC12 */
+		deg-b-gpios = <&gpiod 2 GPIO_ACTIVE_HIGH>;     /* R_DEG_B, PD2 */
+		pwm-set-gpios = <&gpiob 10 GPIO_ACTIVE_HIGH>;  /* PWM_SET, PB10 */
+		err-gpios = <&gpioa 4 GPIO_ACTIVE_HIGH>;       /* R_ERR LED, PA4 */
+
+		/* L298: ENA/IN1/IN2 drive the left motor, ENB/IN3/IN4 the right */
+		pwms = <&motor_pwm 3 PWM_USEC(100) PWM_POLARITY_NORMAL>,  /* ENA, PB8 */
+		       <&motor_pwm 4 PWM_USEC(100) PWM_POLARITY_NORMAL>;  /* ENB, PB9 */
+		pwm-names = "left", "right";
+		in1-gpios = <&gpiob 6 GPIO_ACTIVE_HIGH>; /* PB6 */
+		in2-gpios = <&gpiob 7 GPIO_ACTIVE_HIGH>; /* PB7 */
+		in3-gpios = <&gpioc 2 GPIO_ACTIVE_HIGH>; /* PC2 */
+		in4-gpios = <&gpioc 3 GPIO_ACTIVE_HIGH>; /* PC3 */
+
+		/*
+		 * Not used by the code yet:
+		 *   R_STATUS LED PC5, OVERLOAD test point PA6
+		 *   encoders: right PA0/PA1 (TIM2 or TIM5 CH1/CH2), left PB4/PB5 (TIM3 CH1/CH2)
+		 *   ADC1: ISNS_L PC0 (IN10), ISNS_R PA3 (IN3), VBAT_SENSE PC1 (IN11)
+		 *   EXP REAR pads: PA8-PA12, PC9
+		 */
+	};
+};
+
+/* test button S4: R_BTN, PA5, 10k pull-up, pressed = low */
+&user_button {
+	gpios = <&gpioa 5 GPIO_ACTIVE_LOW>;
+};
+
+&spi2 {
+	cs-gpios = <&gpioc 10 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,  /* R_CAN_A_CS, PC10 */
+		   <&gpioc 7 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;   /* R_CAN_B_CS, PC7 */
+};
+
+&can_a { int-gpios = <&gpioc 11 GPIO_ACTIVE_LOW>; }; /* R_CAN_A_INT, PC11 */
+&can_b { int-gpios = <&gpioc 8 GPIO_ACTIVE_LOW>; };  /* R_CAN_B_INT, PC8 */
+
+/* nucleo puts a PWM LED on PA5, which is our button here */
+&timers2 { status = "disabled"; };
+
+/* TIM4 at 1 MHz (84 MHz / 84): CH3 = ENA on PB8, CH4 = ENB on PB9 */
+&timers4 {
+	status = "okay";
+	st,prescaler = <83>;
+
+	motor_pwm: pwm {
+		pinctrl-0 = <&tim4_ch3_pb8 &tim4_ch4_pb9>;
+		pinctrl-names = "default";
+		status = "okay";
+	};
+};

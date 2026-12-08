@@ -1,0 +1,56 @@
+/* N2, steering zone: IC10, top STM32. Pins from the PCB netlist. */
+#include "board.dtsi"
+
+/ {
+	blinkers {
+		compatible = "gpio-leds";
+		blink_left: blink_left { gpios = <&gpioc 0 GPIO_ACTIVE_HIGH>; };   /* FL, PC0 */
+		blink_right: blink_right { gpios = <&gpiob 9 GPIO_ACTIVE_HIGH>; }; /* FR, PB9 */
+	};
+
+	zephyr,user {
+		/* test points, header JP10 */
+		can-rx-a-gpios = <&gpioc 10 GPIO_ACTIVE_HIGH>; /* F_CAN_RX_A, PC10 */
+		can-rx-b-gpios = <&gpioc 11 GPIO_ACTIVE_HIGH>; /* F_CAN_RX_B, PC11 */
+		can-tx-a-gpios = <&gpioc 12 GPIO_ACTIVE_HIGH>; /* F_CAN_TX_A, PC12 */
+		can-tx-b-gpios = <&gpiod 2 GPIO_ACTIVE_HIGH>;  /* F_CAN_TX_B, PD2 */
+		deg-a-gpios = <&gpiob 12 GPIO_ACTIVE_HIGH>;    /* F_DEG_A, PB12 */
+		deg-b-gpios = <&gpioc 6 GPIO_ACTIVE_HIGH>;     /* F_DEG_B, PC6 */
+		relay-tx-gpios = <&gpiob 8 GPIO_ACTIVE_HIGH>;  /* RELAY_TX, PB8 */
+		err-gpios = <&gpioa 11 GPIO_ACTIVE_HIGH>;      /* F_ERR LED, PA11 */
+
+		pwms = <&pwm2 1 PWM_MSEC(20) PWM_POLARITY_NORMAL>; /* SRV, PA0, servo header JP17 */
+
+		/*
+		 * Not used by the code yet:
+		 *   F_STATUS LED PA12
+		 *   ADC1: ISNS_SERVO PC1 (IN11)
+		 *   EXP FRONT pads: PA8-PA10, PC7-PC9
+		 */
+	};
+};
+
+/* test button S8: F_BTN, PA15, 10k pull-up, pressed = low */
+&user_button {
+	gpios = <&gpioa 15 GPIO_ACTIVE_LOW>;
+};
+
+&spi2 {
+	cs-gpios = <&gpioa 6 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,  /* F_CAN_A_CS, PA6 */
+		   <&gpiob 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;  /* F_CAN_B_CS, PB3 */
+};
+
+&can_a { int-gpios = <&gpiob 10 GPIO_ACTIVE_LOW>; }; /* F_CAN_A_INT, PB10 */
+&can_b { int-gpios = <&gpiob 7 GPIO_ACTIVE_LOW>; };  /* F_CAN_B_INT, PB7 */
+
+/* TIM2 at 1 MHz (84 MHz / 84), channel 1 on PA0 for the servo */
+&timers2 {
+	status = "okay";
+	st,prescaler = <83>;
+};
+
+&pwm2 {
+	pinctrl-0 = <&tim2_ch1_pa0>;
+	pinctrl-names = "default";
+	status = "okay";
+};

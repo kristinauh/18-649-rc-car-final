@@ -1,0 +1,15 @@
+# zephyr build folders (west build -d build-*)
+build*/
+
+# pi build output
+pi/cockpit
+
+# python
+__pycache__/
+*.pyc
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
