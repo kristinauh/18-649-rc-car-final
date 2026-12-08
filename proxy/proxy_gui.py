@@ -11,7 +11,7 @@ import logitech_steering_wheel as lsw
 TX_INTERVAL_MS = 20  # lab 3 fixes the wheel update period at 20 ms
 
 ## Configure this ##
-REMOTE_HOST = "192.168.50.2"  # pi on the ethernet cable
+REMOTE_HOST = "10.42.0.1"  # pi on the ethernet cable
 S_PORT = 8000
 
 R_PORT = 8001
