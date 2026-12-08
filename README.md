@@ -82,7 +82,7 @@ All the tunable numbers below live in `stm32/src/zone.h`.
 | Stuck wheel | commanded to move, no encoder edges for 200 ms: +2 % duty per 10 ms up to 100 % | clears on the first edge |
 | Motor current | ACS712-05B, 168 mV/A at the ADC after the divider, zero taken at power-up (motors braked) | |
 | Overload | over 3 A for 50 ms: OVERLOAD test point high, FAULT 5, error | |
-| Open motor | at least 30 % duty for 300 ms with under 50 mA: FAULT 5, error | with motors unplugged, throttle trips this on purpose |
+| Open motor | at least 60 % duty for 1 s with under 15 mA: FAULT 5, error | with motors unplugged, throttle trips this on purpose |
 | Battery cutoff | VBAT under 9.0 V for 100 ms: FAULT 6, error until above 9.5 V | VBAT_SENSE = VBAT / 4 |
 | Fault hold | the zone stays in error 1 s after a motor or battery fault stops being reported | |
 | Brake lights | on whenever N3 brakes (pedal or error) | PA8, LED29-32 |

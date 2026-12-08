@@ -58,9 +58,9 @@
 #define ISNS_MV_PER_A       168
 #define OVERLOAD_MA         3000
 #define OVERLOAD_TICKS      5    /* 50 ms over the limit */
-#define OPEN_MA             50
-#define OPEN_CHECK_DUTY_PCT 30
-#define OPEN_TICKS          30   /* 300 ms of drive with no current: motor disconnected */
+#define OPEN_MA             15
+#define OPEN_CHECK_DUTY_PCT 60
+#define OPEN_TICKS          100  /* 1 s of drive with no current: motor disconnected */
 
 /* rear: battery, VBAT_SENSE = VBAT / 4 (3M / 1M) */
 #define VBAT_DIVIDER    4
