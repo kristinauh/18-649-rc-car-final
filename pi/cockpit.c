@@ -55,6 +55,8 @@
 #define PIN_TX_B   12 /* pin 32 */
 #define PIN_DEG_A  6  /* pin 31 */
 #define PIN_DEG_B  5  /* pin 29 */
+#define PIN_STATUS 26 /* pin 37, LED19: on while this zone is in normal operation */
+#define PIN_ERR    19 /* pin 35, LED20: on while this zone is in the error state */
 
 /* proxy button indices */
 #define WB_TEST  1 /* B: cockpit test button */
@@ -94,7 +96,7 @@ static int gpio_h = -1;
 
 static void gpio_init(void)
 {
-	const int pins[] = { PIN_UDP_RX, PIN_CMD_TX, PIN_TX_A, PIN_TX_B, PIN_DEG_A, PIN_DEG_B };
+	const int pins[] = { PIN_UDP_RX, PIN_CMD_TX, PIN_TX_A, PIN_TX_B, PIN_DEG_A, PIN_DEG_B, PIN_STATUS };
 
 	/* the header GPIOs are on the chip labelled pinctrl-*: pinctrl-rp1 on a Pi 5
 	 * (gpiochip0, or gpiochip4 on older kernels), pinctrl-bcm2711 on a Pi 4 */
@@ -118,6 +120,7 @@ static void gpio_init(void)
 	for (unsigned i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
 		lgGpioClaimOutput(gpio_h, 0, pins[i], 0);
 	}
+	lgGpioClaimOutput(gpio_h, 0, PIN_ERR, 1); /* power up in error (R3) */
 }
 
 static void gpio_put(int pin, int v)
@@ -335,6 +338,8 @@ static void *mon_thread(void *arg)
 
 		gpio_put(PIN_DEG_A, d0);
 		gpio_put(PIN_DEG_B, d1);
+		gpio_put(PIN_STATUS, !err);
+		gpio_put(PIN_ERR, err);
 		if (fault) {
 			send_fault(lost, FAULT_HB_LOST);
 		}

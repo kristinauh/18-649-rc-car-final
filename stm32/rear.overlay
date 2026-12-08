@@ -18,6 +18,7 @@
 		deg-b-gpios = <&gpiod 2 GPIO_ACTIVE_HIGH>;     /* R_DEG_B, PD2 */
 		pwm-set-gpios = <&gpiob 10 GPIO_ACTIVE_HIGH>;  /* PWM_SET, PB10 */
 		err-gpios = <&gpioa 4 GPIO_ACTIVE_HIGH>;       /* R_ERR LED, PA4 */
+		status-gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;    /* R_STATUS LED5, PC5, JP2 pin 7 */
 		brake-light-gpios = <&gpioa 8 GPIO_ACTIVE_HIGH>; /* LED29-32 through R67-R70, PA8 */
 
 		/* L298: ENA/IN1/IN2 drive the left motor, ENB/IN3/IN4 the right */
@@ -40,7 +41,6 @@
 
 		/*
 		 * Not used by the code yet:
-		 *   R_STATUS LED PC5
 		 *   EXP REAR pads: PA9-PA12, PC9 (A8 is the brake lights)
 		 */
 	};

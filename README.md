@@ -108,7 +108,7 @@ All the tunable numbers below live in `stm32/src/zone.h`.
 | CAN B CS / INT | PC7 / PC8 | PB3 / PB7 |
 | Blinker left / right | RL PB3 / RR PA2 | FL PC0 / FR PB9 |
 | ERR LED | PA4 | PA11 |
-| STATUS LED (unused) | PC5 | PA12 |
+| STATUS LED (on in normal operation) | PC5 | PA12 |
 | OVERLOAD test point | PA6 (JP2 pin 5) | - |
 | Brake lights (LED29-32, on while braking) | PA8 | - |
 | Test button (pull-up, pressed = low) | S4, PA5 | S8, PA15 |
@@ -120,8 +120,8 @@ All the tunable numbers below live in `stm32/src/zone.h`.
 | HSE crystal | 16 MHz on PH0/PH1 | 16 MHz on PH0/PH1 |
 
 Pi (J4 header, BCM): bus A CE0 / INT GPIO25, bus B CE1 / INT GPIO24. Test points UDP_RX 20,
-CMD_TX 16, CAN_TX_A 13, CAN_TX_B 12, DEG_A 6, DEG_B 5; also on the board but unused by the code:
-CAN_RX_A 22, CAN_RX_B 17, ERR 19, STATUS 26, button 21.
+CMD_TX 16, CAN_TX_A 13, CAN_TX_B 12, DEG_A 6, DEG_B 5, STATUS 26 (on in normal operation), ERR 19
+(on in error); also on the board but unused by the code: CAN_RX_A 22, CAN_RX_B 17, button 21.
 
 ## Test headers
 

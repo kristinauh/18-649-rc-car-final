@@ -6,6 +6,7 @@
 #define USER DT_PATH(zephyr_user)
 
 static const struct gpio_dt_spec err_pin = GPIO_DT_SPEC_GET_OR(USER, err_gpios, {0});
+static const struct gpio_dt_spec status_pin = GPIO_DT_SPEC_GET_OR(USER, status_gpios, {0});
 static const struct gpio_dt_spec deg_pin[2] = {
 	GPIO_DT_SPEC_GET(USER, deg_a_gpios),
 	GPIO_DT_SPEC_GET(USER, deg_b_gpios),
@@ -29,10 +30,14 @@ static bool deg[2];
 static int wdt_channel;
 static atomic_t fault_seq;
 
+/* ERR LED on in the error state, STATUS LED on in normal operation */
 static void set_err(int v)
 {
 	if (err_pin.port) {
 		gpio_pin_set_dt(&err_pin, v);
+	}
+	if (status_pin.port) {
+		gpio_pin_set_dt(&status_pin, !v);
 	}
 }
 
@@ -249,6 +254,9 @@ K_THREAD_DEFINE(btn_tid, 1024, btn_task, NULL, NULL, NULL, PRIO_BTN, 0, SYS_FORE
 int monitor_init(void)
 {
 	if (err_pin.port && gpio_pin_configure_dt(&err_pin, GPIO_OUTPUT_ACTIVE)) {
+		return -ENODEV;
+	}
+	if (status_pin.port && gpio_pin_configure_dt(&status_pin, GPIO_OUTPUT_INACTIVE)) {
 		return -ENODEV;
 	}
 	if (!gpio_is_ready_dt(&button) || !device_is_ready(wdt) ||
