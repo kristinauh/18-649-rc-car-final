@@ -45,9 +45,9 @@
 #define FORCE_SIGN      1    /* flip to -1 if the wheel pushes away from centre */
 
 /* rear: speed loop (team-defined, see README; calibrate ENC_MAX_EPS on the real car) */
-#define ENC_MAX_EPS     2000 /* encoder edges per second, average of both wheels, at full throttle */
-#define KP_X10          0    /* duty % per % of top-speed error, x10 */
-#define KI_X100         0    /* duty % per accumulated % error per 10 ms tick, x100 */
+#define ENC_MAX_EPS     4000 /* encoder edges per second, average of both wheels, at full throttle */
+#define KP_X10          3    /* duty % per % of top-speed error, x10 */
+#define KI_X100         2    /* duty % per accumulated % error per 10 ms tick, x100 */
 #define INTEG_MAX       400  /* caps the integral term at 20 % duty */
 #define DUTY_MAX_PCT    90   /* normal driving limit */
 #define STUCK_MS        200  /* commanded to move, no encoder edges this long: stuck wheel */
