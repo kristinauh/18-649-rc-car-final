@@ -13,3 +13,6 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# raft (Lab 5): the Pi's replicated log, written where cockpit runs
+raft_cockpit.log

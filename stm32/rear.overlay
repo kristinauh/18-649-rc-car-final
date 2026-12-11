@@ -18,7 +18,13 @@
 		deg-b-gpios = <&gpiod 2 GPIO_ACTIVE_HIGH>;     /* R_DEG_B, PD2 */
 		pwm-set-gpios = <&gpiob 10 GPIO_ACTIVE_HIGH>;  /* PWM_SET, PB10 */
 		err-gpios = <&gpioa 4 GPIO_ACTIVE_HIGH>;       /* R_ERR LED, PA4 */
-		status-gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;    /* R_STATUS LED5, PC5, JP2 pin 7 */
+
+		/* Lab 5 (Raft + time sync). The PCB has no pins for these, so LEADER uses the
+		 * STATUS LED and the rest go to the EXP header J6 */
+		leader-gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;    /* R_STATUS LED5, PC5, JP2 pin 7 */
+		pps-gpios = <&gpioa 11 GPIO_ACTIVE_HIGH>;      /* R_EXP_PA11, J6-4 "A11" */
+		ref-rx-gpios = <&gpioa 12 GPIO_ACTIVE_HIGH>;   /* R_EXP_PA12, J6-3 "A12" */
+		sync-gpios = <&gpioc 9 GPIO_ACTIVE_HIGH>;      /* R_EXP_PC9, J6-8 "C9" */
 		brake-light-gpios = <&gpioa 8 GPIO_ACTIVE_HIGH>; /* LED29-32 through R67-R70, PA8 */
 
 		/* L298: ENA/IN1/IN2 drive the left motor, ENB/IN3/IN4 the right */
@@ -42,8 +48,8 @@
 		io-channel-names = "isns_l", "isns_r", "vbat"; /* PC0, PA3, PC1 */
 
 		/*
-		 * Not used by the code yet:
-		 *   EXP REAR pads: PA9-PA12, PC9 (A8 is the brake lights)
+		 * Not used by the code yet: nothing on the EXP pads (PA9/PA10 are the console,
+		 *   PA8 the brake lights, PA11/PA12/PC9 the Lab 5 pins above)
 		 */
 	};
 };

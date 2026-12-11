@@ -7,7 +7,6 @@
 #define USER DT_PATH(zephyr_user)
 
 static const struct gpio_dt_spec err_pin = GPIO_DT_SPEC_GET_OR(USER, err_gpios, {0});
-static const struct gpio_dt_spec status_pin = GPIO_DT_SPEC_GET_OR(USER, status_gpios, {0});
 static const struct gpio_dt_spec deg_pin[2] = {
 	GPIO_DT_SPEC_GET(USER, deg_a_gpios),
 	GPIO_DT_SPEC_GET(USER, deg_b_gpios),
@@ -18,7 +17,8 @@ static const struct device *const wdt = DEVICE_DT_GET(DT_NODELABEL(iwdg));
 /* shared with the dispatch path and the actuator tasks; times in ms, 0 = never */
 static K_MUTEX_DEFINE(lock);
 static int64_t hb_ms[4][2]; /* [zone][bus] last heartbeat, direct or relayed */
-static int64_t direct_ms[4][2]; /* [zone][bus] last heartbeat heard straight from that zone */
+static int64_t direct_ms[4][2]; /* [zone][bus] last frame of any kind heard straight from it */
+static int64_t hb_direct_ms[4][2]; /* [zone][bus] last heartbeat heard straight from it */
 static int64_t any_ms[2];   /* [bus] last frame from any other zone */
 static int64_t ctrl_ms;     /* last valid CTRL */
 static int64_t bad_cmd_ms;  /* last out-of-range CTRL */
@@ -31,14 +31,11 @@ static bool deg[2];
 static int wdt_channel;
 static atomic_t fault_seq;
 
-/* ERR LED on in the error state, STATUS LED on in normal operation */
+/* ERR LED on in the error state (the STATUS LED is the Raft LEADER LED on this branch) */
 static void set_err(int v)
 {
 	if (err_pin.port) {
 		gpio_pin_set_dt(&err_pin, v);
-	}
-	if (status_pin.port) {
-		gpio_pin_set_dt(&status_pin, !v);
 	}
 }
 
@@ -62,6 +59,19 @@ static void enter_error_info(int zone, int reason, const uint8_t *info)
 
 	set_err(1);
 	actuator_error();
+	{
+		static const char *const why[] = { "?", "heartbeat lost", "bad CTRL", "test button",
+						   "CTRL lost", "motor fault", "low battery" };
+
+		agent_printf("[%lld] monitor: ERROR, zone %d %s", k_uptime_get(), zone,
+			     why[reason >= 1 && reason <= 6 ? reason : 0]);
+	}
+	/* local hardware faults go in the Raft log as EVENT entries, like bad CTRL */
+	if (reason == FAULT_MOTOR) {
+		raft_agent_event(APP_MOTOR_FAULT);
+	} else if (reason == FAULT_LOW_BATT) {
+		raft_agent_event(APP_LOW_BATT);
+	}
 	uint8_t d[MSG_DLC] = { 0, zone, reason, MY_ZONE };
 	if (info) {
 		memcpy(&d[4], info, 4);
@@ -83,8 +93,13 @@ void monitor_rx(int bus, int zone, bool hb, bool relayed)
 	if (hb) {
 		hb_ms[zone][bus] = now;
 		if (!relayed) {
-			direct_ms[zone][bus] = now;
+			hb_direct_ms[zone][bus] = now;
 		}
+	}
+	/* relay presence (Lab 5): any direct frame, so a Pi leading with the proxy stopped
+	 * (REF but no heartbeat) is not mistaken for missing and relayed for nothing */
+	if (!relayed) {
+		direct_ms[zone][bus] = now;
 	}
 	k_mutex_unlock(&lock);
 }
@@ -103,6 +118,7 @@ void monitor_ctrl(bool valid)
 	k_mutex_unlock(&lock);
 
 	if (!valid) {
+		raft_agent_event(APP_BAD_CTRL);
 		enter_error(MY_ZONE, FAULT_BAD_CTRL);
 	}
 }
@@ -138,11 +154,46 @@ bool monitor_self_test(void)
 	return t;
 }
 
+bool monitor_sending_hb(void)
+{
+	return !monitor_self_test();
+}
+
+uint8_t monitor_deg_bits(void)
+{
+	k_mutex_lock(&lock, K_FOREVER);
+	uint8_t d = (deg[0] ? HEALTH_A_DEG : 0) | (deg[1] ? HEALTH_B_DEG : 0);
+	k_mutex_unlock(&lock);
+	return d;
+}
+
+/* route.h: zone's own heartbeat heard directly on both buses lately */
+bool monitor_hb_both(int zone)
+{
+	k_mutex_lock(&lock, K_FOREVER);
+	int64_t now = k_uptime_get();
+	bool on = recent(hb_direct_ms[zone][0], now, RELAY_DETECT_MS) &&
+		  recent(hb_direct_ms[zone][1], now, RELAY_DETECT_MS);
+	k_mutex_unlock(&lock);
+	return on;
+}
+
+/*
+ * Is `zone` present on `bus`, for forward-on-detect? Direct frames only: another relay's
+ * copies must not switch this relay off. Judged by its heartbeat, as in Lab 3: timing it
+ * from its last frame of any kind (the Pi's CTRL comes between its heartbeats) started
+ * relaying up to 19 ms later, and the first relayed heartbeat could arrive 60+ ms after the
+ * last one, at the 65 ms heartbeat timeout. Only a zone that sends no heartbeat at all
+ * (the Pi leading with the proxy stopped) is judged by any frame.
+ */
 bool monitor_hb_on_bus(int zone, int bus)
 {
 	k_mutex_lock(&lock, K_FOREVER);
-	/* direct only: another relay's copies must not switch this relay off */
-	bool on = recent(direct_ms[zone][bus], k_uptime_get(), RELAY_DETECT_MS);
+	int64_t now = k_uptime_get();
+	bool beating = recent(hb_ms[zone][0], now, HB_TIMEOUT_MS) ||
+		       recent(hb_ms[zone][1], now, HB_TIMEOUT_MS);
+	bool on = beating ? recent(hb_direct_ms[zone][bus], now, RELAY_DETECT_MS)
+			  : recent(direct_ms[zone][bus], now, RELAY_DETECT_MS);
 	k_mutex_unlock(&lock);
 	return on;
 }
@@ -165,7 +216,8 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 		k_mutex_lock(&lock, K_FOREVER);
 		bool quiet = self_test;
 		uint8_t d[MSG_DLC] = { 0, in_error ? STATE_ERROR : STATE_NORMAL,
-				       (deg[0] ? HEALTH_A_DEG : 0) | (deg[1] ? HEALTH_B_DEG : 0) };
+				       (deg[0] ? HEALTH_A_DEG : 0) | (deg[1] ? HEALTH_B_DEG : 0),
+				       raft_agent_hb_sync_bits() };
 		k_mutex_unlock(&lock);
 
 		if (!quiet) {
@@ -211,6 +263,7 @@ static void hb_mon_task(void *p1, void *p2, void *p3)
 		gpio_pin_set_dt(&deg_pin[1], d1);
 		if (leave) {
 			set_err(0);
+			agent_printf("[%lld] monitor: NORMAL", now);
 		}
 		if (enter) {
 			enter_error(!peer ? PEER_ZONE : ZONE_N1,
@@ -255,8 +308,12 @@ static void btn_task(void *p1, void *p2, void *p3)
 
 		if (clear) {
 			last_press = 0; /* HB_MON decides when we leave error */
+			agent_printf("[%lld] test button: self-test cleared, heartbeat back (the zone "
+				     "leaves error once every other zone and CTRL are back)", now);
 		} else {
+			agent_printf("[%lld] test button: zone failed itself, heartbeat stopped", now);
 			last_press = now;
+			raft_agent_event(APP_TEST_BTN);
 			enter_error(MY_ZONE, FAULT_TEST_BTN);
 		}
 	}
@@ -269,9 +326,6 @@ K_THREAD_DEFINE(btn_tid, 1024, btn_task, NULL, NULL, NULL, PRIO_BTN, 0, SYS_FORE
 int monitor_init(void)
 {
 	if (err_pin.port && gpio_pin_configure_dt(&err_pin, GPIO_OUTPUT_ACTIVE)) {
-		return -ENODEV;
-	}
-	if (status_pin.port && gpio_pin_configure_dt(&status_pin, GPIO_OUTPUT_INACTIVE)) {
 		return -ENODEV;
 	}
 	if (!gpio_is_ready_dt(&button) || !device_is_ready(wdt) ||
